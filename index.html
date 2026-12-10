@@ -1,0 +1,1126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>出勤簿アプリ</title>
+<style>
+  :root{
+    --bg:#f4f5f3; --surface:#ffffff; --surface2:#eef1ee; --ink:#1a2220; --muted:#5c6a66;
+    --line:#d8ded9; --accent:#14532d; --accent-ink:#ffffff; --accent-soft:#e3efe6;
+    --warn:#b45309; --warn-soft:#fdf0dc; --danger:#b42318; --sat:#1d4ed8; --sun:#b42318;
+    --paid:#1d4ed8; --paid-soft:#e0e9f7;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121614; --surface:#1c2220; --surface2:#252d2a; --ink:#eef2f0; --muted:#a7b5b0;
+      --line:#39433f; --accent:#4ade80; --accent-ink:#0b1f12; --accent-soft:#1e3527;
+      --warn-soft:#3a2c14; --sat:#7aa7ff; --sun:#ff9a8f;
+      --paid:#a9c6ff; --paid-soft:#22344f;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  button,input,select{font:inherit;color:inherit}
+  button{min-height:44px;cursor:pointer}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 14px 110px}
+
+  /* header */
+  .page-head{padding:6px 2px 12px}
+  .page-head h1{font-size:26px;margin:0 0 2px;letter-spacing:.02em}
+  .page-head p{margin:0;color:var(--muted);font-size:13.5px}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 10px}
+
+  /* period */
+  .period-row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+  .period-row select{flex:1;min-width:110px;min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px;font-weight:700;font-size:16px}
+  .period-label{margin-top:10px;background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-weight:800;font-size:16.5px;text-align:center}
+  .period-label small{display:block;font-weight:500;font-size:12.5px;color:var(--muted);margin-top:2px}
+
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .field input,.field select{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px;font-size:16px}
+  .field input:focus,.field select:focus,.day-note:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+  /* summary (collapsible) */
+  .summary{background:var(--surface);border:1.5px solid var(--accent);border-radius:var(--radius);padding:8px 14px;margin-bottom:12px}
+  .summary-toggle{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;padding:4px 0;text-align:left;min-height:44px}
+  .summary-title{font-size:15px;font-weight:800}
+  .summary-toggle .summary-state{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--muted)}
+  .summary-chev{font-size:15px;color:var(--muted);transition:transform .2s ease}
+  .summary.open .summary-chev{transform:rotate(180deg)}
+  @media (prefers-reduced-motion: reduce){ .summary-chev{transition:none} }
+  .summary-body{margin-top:6px}
+  .summary-body[hidden]{display:none}
+  .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .sum-item{background:var(--surface2);border-radius:10px;padding:8px 6px;text-align:center}
+  .sum-item b{display:block;font-size:21px;line-height:1.2}
+  .sum-item span{font-size:12px;color:var(--muted);font-weight:700}
+  .sum-item.wide{grid-column:span 3}
+  .sum-item.wide b{font-size:15.5px;line-height:1.45}
+  .sum-item.ot{background:var(--accent-soft)}
+  .sum-item.ot b{font-size:24px}
+
+  .bulk{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .bulk button{flex:1;min-width:150px;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px}
+  .bulk button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+  /* day cards */
+  .day{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+  .day-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .day-date{font-size:18px;font-weight:900}
+  .day-dow{font-size:14px;font-weight:800}
+  .dow-sat{color:var(--sat)} .dow-sun{color:var(--sun)}
+  .day-holiday{font-size:11.5px;font-weight:800;color:var(--sun);background:var(--warn-soft);padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .day-closing{font-size:11.5px;font-weight:800;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .day-badge{margin-left:auto;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+  .day-badge.work{background:var(--accent-soft);color:var(--accent)}
+  .day-badge.paid{background:var(--paid-soft);color:var(--paid)}
+  .day-badge.absent{background:var(--warn-soft);color:var(--warn)}
+  .flags{font-size:12px;font-weight:800;color:var(--danger)}
+
+  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .seg button{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;font-weight:800;font-size:15px;padding:8px 2px}
+  .seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .seg button.on.paid-btn{background:var(--paid);border-color:var(--paid);color:#fff}
+  @media (prefers-color-scheme: dark){ .seg button.on.paid-btn{color:#0d1b33} }
+  .seg button.on.absent-btn{background:var(--warn);border-color:var(--warn);color:#fff}
+
+  .time-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .time-pick{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;text-align:left;min-height:56px;width:100%}
+  .time-pick small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+  .time-pick b{font-size:20px}
+  .time-pick .chev{float:right;color:var(--muted);font-size:14px;margin-top:8px}
+
+  .mini-label{font-size:12.5px;font-weight:700;color:var(--muted);margin:8px 0 5px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:40px}
+  .chips button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .chips button.on.paid-chip{background:var(--paid);border-color:var(--paid);color:#fff}
+  @media (prefers-color-scheme: dark){ .chips button.on.paid-chip{color:#0d1b33} }
+
+  .ot-row{display:flex;align-items:center;gap:8px}
+  .ot-btn{width:52px;height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-size:22px;font-weight:900;line-height:1}
+  .ot-val{flex:1;text-align:center;font-size:22px;font-weight:900;background:var(--surface2);border-radius:10px;padding:10px 4px}
+  .ot-val small{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
+
+  .day-note{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);padding:9px 12px;font-size:15px;margin-top:10px}
+  .work-detail{border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
+  .paid-detail{border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* actions */
+  .actions{display:grid;gap:8px;margin-top:16px}
+  .btn-print{background:var(--accent);color:var(--accent-ink);border:none;border-radius:12px;font-size:17px;font-weight:900;padding:14px;min-height:56px}
+  .btn-pdf{background:var(--surface);color:var(--accent);border:2px solid var(--accent);border-radius:12px;font-size:16px;font-weight:900;padding:12px;min-height:54px}
+  .btn-pdf[disabled]{opacity:.55;cursor:wait}
+  .btn-mail{border:none;background:var(--paid);color:#fff;border-radius:12px;font-size:16px;font-weight:900;padding:13px;min-height:54px}
+  @media (prefers-color-scheme: dark){ .btn-mail{color:#0d1b33} }
+  .btn-mail[disabled]{opacity:.55;cursor:wait}
+  .btn-sub{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;font-weight:700;padding:10px}
+  a.btn-sub{display:block;text-align:center;text-decoration:none;color:inherit}
+  .save-note{text-align:center;font-size:12.5px;color:var(--muted);margin-top:10px}
+  .mail-status{text-align:center;font-size:13px;font-weight:700;margin:0;min-height:1.4em}
+  .mail-status:not(:empty){background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;line-height:1.6}
+
+  /* time modal */
+  .overlay{position:fixed;inset:0;background:rgba(10,15,13,.55);display:none;z-index:50;align-items:flex-end;justify-content:center}
+  .overlay.open{display:flex}
+  .sheet{background:var(--surface);width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .sheet h3{margin:0 0 4px;font-size:17px}
+  .sheet p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+  .time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .time-grid button{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;font-weight:800;font-size:16px;padding:10px 2px;min-height:48px}
+  .time-grid button.quick{border-color:var(--accent);background:var(--accent-soft)}
+  .time-grid button.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .sheet-actions{display:flex;gap:8px;margin-top:14px}
+  .sheet-actions button{flex:1;border-radius:10px;padding:10px;font-weight:800;border:1.5px solid var(--line);background:var(--surface)}
+  .sheet-actions .done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+  /* print sheet */
+  #printSheet{display:none}
+  @media print{
+    body{background:#fff}
+    .screen-only{display:none !important}
+    #printSheet{display:block !important;color:#000;background:#fff;padding:0;font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+  }
+  .ps-title{text-align:center;font-size:20px;font-weight:700;letter-spacing:.3em;margin:0 0 4px}
+  .ps-period{text-align:center;font-size:12.5px;margin-bottom:10px}
+  .ps-meta{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;font-size:12.5px;gap:12px}
+  .ps-meta table{border-collapse:collapse}
+  .ps-meta td{padding:2px 6px}
+  .ps-stamp{border:1.5px solid #000;text-align:center;font-size:11px}
+  .ps-stamp .cell{width:64px;height:52px;border-top:1px solid #000}
+  .ps-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .ps-table th,.ps-table td{border:1px solid #000;padding:3px 5px;text-align:center}
+  .ps-table td.note{text-align:left;max-width:150px}
+  .ps-table tr.sun td{background:#f3f3f3}
+  .ps-sum{margin-top:10px;font-size:12.5px}
+  .ps-sum table{border-collapse:collapse;width:100%}
+  .ps-sum th,.ps-sum td{border:1px solid #000;padding:5px 8px;text-align:center}
+  .ps-break{font-size:10.5px}
+  @page{size:A4 portrait;margin:12mm}
+</style>
+</head>
+<body>
+<div class="wrap screen-only">
+  <div class="page-head">
+    <h1>出勤簿</h1>
+    <p>日付ごとにタップして入力すると、下の集計がその場で計算されます。</p>
+  </div>
+
+  <div class="card">
+    <h2>対象期間を選ぶ（21日始まり・翌月20日締め）</h2>
+    <div class="period-row">
+      <select id="selYear" aria-label="年"></select>
+      <select id="selMonth" aria-label="開始月"></select>
+    </div>
+    <div class="period-label" id="periodLabel">―</div>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label for="inpName">氏名</label>
+      <input id="inpName" type="text" placeholder="例：山田 花子" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="inpOffice">事業所名</label>
+      <input id="inpOffice" type="text" placeholder="例：千葉県東葛個人タクシー協同組合">
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label for="selPattern">自分のタイプ</label>
+      <select id="selPattern">
+        <option value="full">正職員型（午前3時間／午後4時間／1日）</option>
+        <option value="part">パート型（前半2時間／後半2時間／半日）</option>
+      </select>
+      <p class="hint" id="patHint" style="margin-bottom:0">定時は 9:00〜17:00 です。遅刻・早退の判定と、出勤時刻の初期値に使います。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>メール送信の設定</h2>
+    <div class="field" style="margin-bottom:0">
+      <label for="inpMailTo">経理部長のメールアドレス（提出先）</label>
+      <input id="inpMailTo" type="email" inputmode="email" placeholder="例：keiri@example.com" autocomplete="email">
+    </div>
+    <p class="hint" style="margin-bottom:0">下の「メールで送る」ボタンでPDFを作り、共有画面からメールアプリを選んで送ります。アドレスはいつでも変更できます。</p>
+  </div>
+
+  <div class="summary" id="summaryBox" aria-live="polite">
+    <button type="button" class="summary-toggle" id="summaryToggle" aria-expanded="false" aria-controls="summaryBody">
+      <span class="summary-title">今月の集計</span>
+      <span class="summary-state" id="summaryState">タップで開く</span>
+      <span class="summary-chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="summary-body" id="summaryBody" hidden>
+    <div class="summary-grid">
+      <div class="sum-item"><b id="sumWork">0</b><span>出勤日数</span></div>
+      <div class="sum-item"><b id="sumPaid">0時間</b><span>有給休暇（合計）</span></div>
+      <div class="sum-item"><b id="sumAbsent">0</b><span>欠勤日数</span></div>
+      <div class="sum-item"><b id="sumLate">0</b><span>遅刻（回）</span></div>
+      <div class="sum-item"><b id="sumEarly">0</b><span>早退（回）</span></div>
+      <div class="sum-item"><b id="sumOff">0</b><span>公休日数</span></div>
+      <div class="sum-item wide"><b id="sumPaidBreak">―</b><span>有給の内訳</span></div>
+      <div class="sum-item ot"><b id="sumOT">0時間00分</b><span>残業時間 合計</span></div>
+    </div>
+    <p class="hint" id="lateHint" style="margin-bottom:0">遅刻・早退は定時と比べて自動で数えます。</p>
+    </div>
+  </div>
+
+  <div class="bulk">
+    <button class="primary" id="btnFillWeekdays" type="button">平日をまとめて出勤にする</button>
+    <button id="btnClearMonth" type="button">この月の入力をすべて消す</button>
+  </div>
+  <p class="hint" style="margin:-4px 0 12px">土曜・日曜・祝日と第2水曜日（定休日）は、最初から「公休」が選ばれています（パート型は月曜も公休が初期値です）。出勤に変わる日は、その日のボタンを押して変更してください。変更した内容はそのまま保存されます。</p>
+
+  <div id="days"></div>
+
+  <div class="actions">
+    <button class="btn-print" id="btnPrintView" type="button">印刷用レイアウトを表示する（理事への提出用）</button>
+    <button class="btn-pdf" id="btnPdf" type="button">PDFをダウンロード（集計表）</button>
+    <button class="btn-mail" id="btnMail" type="button">メールで送る（PDFを作成して共有）</button>
+    <button class="btn-sub" id="btnPrintDirect" type="button">印刷／PDFに保存（集計表だけを印刷）</button>
+    <div id="mailLinkBox"></div>
+    <p class="mail-status" id="mailStatus" aria-live="polite"></p>
+  </div>
+  <p class="save-note">入力はこのスマホ・タブレットの中に自動で保存されます。次に開いても残っています。<br>「PDFをダウンロード」ボタンで、集計表（印刷用レイアウト）のPDFを保存できます。うまくいかないときは「印刷／PDFに保存」ボタンから印刷画面を開き、PDFとして保存してください。</p>
+</div>
+
+<!-- 印刷用レイアウト（画面確認モード用にも使う） -->
+<div id="printSheet"></div>
+<div class="screen-only" id="printViewBar" style="display:none;position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 14px;gap:10px;align-items:center;flex-wrap:wrap">
+  <button id="btnBackFromPrint" type="button" style="border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 16px;font-weight:800">← 入力画面に戻る</button>
+  <button id="btnPrintNow" type="button" style="border:none;background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:8px 18px;font-weight:900">印刷／PDFに保存</button>
+  <span style="font-size:13.5px;font-weight:700">この画面が印刷用レイアウト（集計表）です。「印刷／PDFに保存」ボタンを押すと印刷画面が開き、集計表だけが印刷・PDF保存の対象になります。</span>
+</div>
+
+<!-- 時刻選択シート -->
+<div class="overlay" id="timeOverlay" role="dialog" aria-modal="true" aria-label="時刻を選ぶ">
+  <div class="sheet">
+    <h3 id="sheetTitle">時刻を選んでください</h3>
+    <p>時計ではなく、時刻のボタンをタップするだけです。緑のボタンがよく使う時刻です。</p>
+    <div class="time-grid" id="timeGrid"></div>
+    <div class="sheet-actions">
+      <button id="btnTimeClear" type="button">時刻を消す</button>
+      <button class="done" id="btnTimeClose" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var LS_KEY = "chuqinbo_v2";
+  var DOW = ["日","月","火","水","木","金","土"];
+  var TIMES = [];
+  (function(){ for(var h=7; h<=21; h++){ TIMES.push(h+":00"); if(h<21) TIMES.push(h+":30"); } })();
+  var BREAKS = [ {v:0,t:"なし"}, {v:30,t:"30分"}, {v:45,t:"45分"}, {v:60,t:"1時間"}, {v:90,t:"1時間30分"} ];
+
+  /* 有給パターン：full=正職員型（定時9:00〜17:00）／ part=パート型（定時13:00〜17:00） */
+  var PATTERNS = {
+    full: { start:"9:00",  end:"17:00", brk:60, fullKey:"full",
+            order:["am","pm","full"],
+            quick:{"9:00":1,"17:00":1,"8:30":1,"17:30":1} },
+    part: { start:"13:00", end:"17:00", brk:0,  fullKey:"half",
+            order:["first","second","half"],
+            quick:{"13:00":1,"17:00":1,"15:00":1,"17:30":1} }
+  };
+  var PAID_HOURS  = { am:3, pm:4, full:7, first:2, second:2, half:4 };
+  var PAID_LABELS = { am:"午前3時間", pm:"午後4時間", full:"1日", first:"前半2時間", second:"後半2時間", half:"半日" };
+  var PAID_ORDER  = ["am","pm","full","first","second","half"];
+  function isFullDayKey(k){ return k==="full" || k==="half"; }
+  /* 部分有給がカバーする時間帯（その側の遅刻・早退は数えない） */
+  function paidCoversStart(k){ return k==="am" || k==="first"; }
+  function paidCoversEnd(k){ return k==="pm" || k==="second"; }
+
+  function pad(n){ return (n<10?"0":"")+n; }
+  function fmtDate(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function toMin(t){ if(!t) return null; var p=t.split(":"); return (+p[0])*60+(+p[1]); }
+  function fmtOT(min){ var h=Math.floor(min/60), m=min%60; return h+"時間"+pad(m)+"分"; }
+  function fmtOTshort(min){ if(!min) return ""; var h=Math.floor(min/60), m=min%60; return h+":"+pad(m); }
+  function escapeAttr(s){ return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+  function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  /* ---------- 日本の祝日（外部読み込みなし・祝日法に基づく計算） ----------
+     固定日・ハッピーマンデー・春分/秋分（計算式）から基本の祝日を求め、
+     そこから国民の休日と振替休日を導く。2025〜2030年を含む期間で正しく判定できる。 */
+  var holidayCache = {};
+  function nthMondayDate(year, month, n){
+    var first = new Date(year, month-1, 1);
+    var offset = (1 - first.getDay() + 7) % 7; /* 1 = 月曜 */
+    return new Date(year, month-1, 1 + offset + (n-1)*7);
+  }
+  /* 春分・秋分は、必須範囲の2025〜2030年については検証済みの日付テーブルで確定させる。
+     （例：2027年の春分は3月21日＝日曜のため振替休日が3月22日、2028年の春分は3月20日、
+       2028年の秋分は9月22日。）対象外の年は従来の近似式で求める。 */
+  var EQUINOX_TABLE = {
+    2025:[20,23], 2026:[20,23], 2027:[21,23],
+    2028:[20,22], 2029:[20,23], 2030:[20,23]
+  };
+  function equinoxDay(year, spring){
+    var t = EQUINOX_TABLE[year];
+    if(t) return spring ? t[0] : t[1];
+    var base = spring ? 20.8431 : 23.2488;
+    return Math.floor(base + 0.242194*(year-1980) - Math.floor((year-1980)/4));
+  }
+  function getHolidays(year){
+    if(holidayCache[year]) return holidayCache[year];
+    var map = {};
+    function addM(m, d, name){ map[fmtDate(new Date(year, m-1, d))] = name; }
+    function addDate(dt, name){ map[fmtDate(dt)] = name; }
+    /* 固定日 */
+    addM(1,1,"元日"); addM(2,11,"建国記念の日"); addM(2,23,"天皇誕生日");
+    addM(4,29,"昭和の日"); addM(5,3,"憲法記念日"); addM(5,4,"みどりの日"); addM(5,5,"こどもの日");
+    addM(8,11,"山の日"); addM(11,3,"文化の日"); addM(11,23,"勤労感謝の日");
+    /* ハッピーマンデー */
+    addDate(nthMondayDate(year,1,2), "成人の日");
+    addDate(nthMondayDate(year,7,3), "海の日");
+    addDate(nthMondayDate(year,9,3), "敬老の日");
+    addDate(nthMondayDate(year,10,2), "スポーツの日");
+    /* 春分・秋分 */
+    addM(3, equinoxDay(year,true), "春分の日");
+    addM(9, equinoxDay(year,false), "秋分の日");
+    /* 国民の休日：祝日に挟まれた平日（基本の祝日同士で判定） */
+    var base = {}; for(var bk in map){ if(Object.prototype.hasOwnProperty.call(map,bk)) base[bk]=1; }
+    for(var dt=new Date(year,0,1); dt.getFullYear()===year; dt.setDate(dt.getDate()+1)){
+      var ds0 = fmtDate(dt);
+      if(base[ds0]) continue;
+      var prev = new Date(dt); prev.setDate(prev.getDate()-1);
+      var next = new Date(dt); next.setDate(next.getDate()+1);
+      if(base[fmtDate(prev)] && base[fmtDate(next)]) map[ds0] = "国民の休日";
+    }
+    /* 振替休日：祝日が日曜のとき、直後の祝日でない日を休日にする */
+    var keys = [];
+    for(var k in map){ if(Object.prototype.hasOwnProperty.call(map,k)) keys.push(k); }
+    keys.sort();
+    keys.forEach(function(ds1){
+      var p = ds1.split("-");
+      var d = new Date(+p[0], +p[1]-1, +p[2]);
+      if(d.getDay() !== 0) return;
+      var nd = new Date(d);
+      do{ nd.setDate(nd.getDate()+1); }while(map[fmtDate(nd)]);
+      if(nd.getFullYear() === year) map[fmtDate(nd)] = "振替休日";
+      else { /* 年をまたぐ場合は翌年側の計算でも同じ日が求まるため、ここでは保持する */
+        map[fmtDate(nd)] = "振替休日";
+      }
+    });
+    holidayCache[year] = map;
+    return map;
+  }
+  function holidayName(date){
+    var map = getHolidays(date.getFullYear());
+    return map[fmtDate(date)] || "";
+  }
+
+  /* ---------- state ---------- */
+  var state = load();
+  function blank(){
+    return { profile:{name:"",office:"",pattern:"full"},
+             settings:{mailTo:""}, data:{} };
+  }
+  function normalize(s){
+    if(!s.profile) s.profile = blank().profile;
+    if(!s.profile.pattern) s.profile.pattern = "full";
+    if(!s.settings) s.settings = {mailTo:""};
+    if(!s.data) s.data = {};
+    return s;
+  }
+  function load(){
+    /* 単独設計の保存形式（profile を持つもの）だけを読み込む。旧タブ式データは引き継がない */
+    try{ var raw = localStorage.getItem(LS_KEY); if(raw){ var s=JSON.parse(raw); if(s && s.profile && s.data) return normalize(s); } }catch(e){}
+    return blank();
+  }
+  function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+
+  var now = new Date();
+  var defStart = (now.getDate()>=21) ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getFullYear(), now.getMonth()-1, 1);
+  var curYear = defStart.getFullYear(), curMonth = defStart.getMonth()+1;
+  var uiOpenPaid = null; // 有給区分パネルを開いている日付（画面だけの状態）
+
+  function prof(){ return state.profile; }
+  function patKey(){ return prof().pattern || "full"; }
+  function pat(){ return PATTERNS[patKey()] || PATTERNS.full; }
+  function sched(){ var p=pat(); return { s:toMin(p.start), e:toMin(p.end) }; }
+
+  function periodKey(){ return curYear+"-"+pad(curMonth); }
+  function periodDates(){
+    var arr=[]; var d=new Date(curYear, curMonth-1, 21); var end=new Date(curYear, curMonth, 20);
+    while(d<=end){ arr.push(new Date(d)); d.setDate(d.getDate()+1); }
+    return arr;
+  }
+  function monthData(){
+    var k=periodKey();
+    if(!state.data[k]) state.data[k]={days:{}};
+    return state.data[k];
+  }
+  function dayRec(dateStr){
+    var md=monthData();
+    if(!md.days[dateStr]){ var p=pat(); md.days[dateStr]={ status:"", paidType:"", start:p.start, end:p.end, brk:p.brk, ot:0, note:"" }; }
+    return md.days[dateStr];
+  }
+  function peekRec(dateStr){
+    var md=monthData(); return md.days[dateStr] || null;
+  }
+  /* ---------- デフォルト公休 ----------
+     土・日・祝日と第2水曜日（定休日）は全パターン共通、パート型は月曜もデフォルト公休。
+     「未入力の日」にだけ初期値として入れ、保存済みの入力は上書きしない。
+     デフォルトで入れた記録には def:true を付け、本人が変更した記録と区別する。
+     パターンを切り替えたときは、def:true の記録だけを新しいパターンで再判定する。 */
+  /* 第2水曜日：その月の2番目の水曜日（水曜かつ日付が8〜14日）。
+     例：2026年12月9日、2027年1月13日、2027年2月10日 */
+  function isSecondWednesday(date){
+    return date.getDay()===3 && date.getDate()>=8 && date.getDate()<=14;
+  }
+  function isDefaultOff(date){
+    var dow = date.getDay();
+    if(dow===0 || dow===6) return true;
+    if(holidayName(date)) return true;
+    if(isSecondWednesday(date)) return true;
+    if(patKey()==="part" && dow===1) return true;
+    return false;
+  }
+  function applyDefaults(){
+    var changed = false;
+    var md = monthData();
+    periodDates().forEach(function(d){
+      var ds = fmtDate(d);
+      var rec = md.days[ds];
+      var should = isDefaultOff(d);
+      if(!rec){
+        if(should){
+          var p = pat();
+          md.days[ds] = { status:"off", paidType:"", start:p.start, end:p.end, brk:p.brk, ot:0, note:"", def:true };
+          changed = true;
+        }
+      } else if(!rec.status){
+        if(should){ rec.status="off"; rec.def=true; changed=true; }
+      } else if(rec.def && rec.status==="off"){
+        if(!should){ rec.status=""; rec.def=false; changed=true; }
+      }
+      /* デフォルトで入れただけの記録は、タイプ切替に合わせて定時の初期時刻も合わせる
+         （本人が入力・変更した記録＝defでないものは一切触らない） */
+      if(rec && rec.def){
+        var pp = pat();
+        if(rec.start!==pp.start || rec.end!==pp.end || rec.brk!==pp.brk){
+          rec.start=pp.start; rec.end=pp.end; rec.brk=pp.brk; changed=true;
+        }
+      }
+      /* それ以外（本人が入力・変更した記録）は一切触らない */
+    });
+    if(changed) save();
+  }
+  /* 旧データ互換：paidType の無い「有給」は、そのパターンの全日区分（1日／半日）として読み替える */
+  function effPaid(rec){
+    if(!rec) return "";
+    if(rec.paidType) return rec.paidType;
+    if(rec.status==="paid") return pat().fullKey;
+    return "";
+  }
+
+  /* ---------- DOM refs ---------- */
+  var $=function(id){ return document.getElementById(id); };
+  var selYear=$("selYear"), selMonth=$("selMonth");
+
+  (function initPeriodSelects(){
+    var y0=now.getFullYear();
+    for(var y=y0-2; y<=y0+2; y++){ var o=document.createElement("option"); o.value=y; o.textContent=y+"年"; selYear.appendChild(o); }
+    for(var m=1; m<=12; m++){ var o2=document.createElement("option"); o2.value=m; o2.textContent=m+"月から"; selMonth.appendChild(o2); }
+    selYear.value=curYear; selMonth.value=curMonth;
+  })();
+
+  selYear.addEventListener("change", function(){ curYear=+selYear.value; uiOpenPaid=null; renderAll(); });
+  selMonth.addEventListener("change", function(){ curMonth=+selMonth.value; uiOpenPaid=null; renderAll(); });
+
+  $("inpName").addEventListener("input", function(){ state.profile.name=this.value; save(); });
+  $("inpOffice").addEventListener("input", function(){ state.profile.office=this.value; save(); });
+  $("selPattern").addEventListener("change", function(){ state.profile.pattern=this.value; save(); uiOpenPaid=null; renderAll(); });
+  $("inpMailTo").addEventListener("input", function(){ state.settings.mailTo=this.value; save(); });
+
+  function syncProfile(){
+    $("inpName").value = state.profile.name||"";
+    $("inpOffice").value = state.profile.office||"";
+    $("selPattern").value = patKey();
+    var p=pat();
+    $("patHint").textContent = "定時は "+p.start+"〜"+p.end+" です。遅刻・早退の判定と、出勤時刻の初期値に使います。";
+    $("btnFillWeekdays").textContent = "平日をまとめて「出勤 "+p.start+"〜"+p.end+"」にする";
+    $("inpMailTo").value = state.settings.mailTo||"";
+  }
+
+  /* ---------- time picker ---------- */
+  var pickTarget=null;
+  function openPicker(dateStr, field, current){
+    pickTarget={dateStr:dateStr, field:field};
+    $("sheetTitle").textContent = (field==="start"?"出勤時刻":"退勤時刻")+"を選んでください";
+    var QUICK = pat().quick;
+    var grid=$("timeGrid"); grid.innerHTML="";
+    TIMES.forEach(function(t){
+      var b=document.createElement("button"); b.type="button"; b.textContent=t;
+      if(QUICK[t]) b.className="quick";
+      if(t===current) b.classList.add("sel");
+      b.addEventListener("click", function(){
+        var rec=dayRec(dateStr); rec[field]=t; rec.def=false; if(rec.status==="" || rec.status==="off") rec.status="work";
+        save(); closePicker(); renderAll();
+      });
+      grid.appendChild(b);
+    });
+    $("timeOverlay").classList.add("open");
+  }
+  function closePicker(){ $("timeOverlay").classList.remove("open"); pickTarget=null; }
+  $("btnTimeClose").addEventListener("click", closePicker);
+  $("timeOverlay").addEventListener("click", function(e){ if(e.target===this) closePicker(); });
+  $("btnTimeClear").addEventListener("click", function(){
+    if(pickTarget){ var rec=dayRec(pickTarget.dateStr); rec[pickTarget.field]=""; save(); }
+    closePicker(); renderAll();
+  });
+
+  /* ---------- late / early judgement ---------- */
+  function judge(rec){
+    var sm=sched(), pt=effPaid(rec);
+    var late = rec.status==="work" && rec.start && toMin(rec.start)>sm.s && !paidCoversStart(pt);
+    var early = rec.status==="work" && rec.end && toMin(rec.end)<sm.e && !paidCoversEnd(pt);
+    return { late:!!late, early:!!early };
+  }
+
+  /* ---------- render days ---------- */
+  function statusBadge(rec){
+    if(!rec||!rec.status) return '<span class="day-badge">未入力</span>';
+    var pt=effPaid(rec);
+    if(rec.status==="paid") return '<span class="day-badge paid">有給（'+PAID_LABELS[pt]+'）</span>';
+    if(rec.status==="work") return pt
+      ? '<span class="day-badge paid">出勤＋有給（'+PAID_LABELS[pt]+'）</span>'
+      : '<span class="day-badge work">出勤</span>';
+    if(rec.status==="absent") return '<span class="day-badge absent">欠勤</span>';
+    return '<span class="day-badge">公休</span>';
+  }
+  function segBtn(ds,val,label,cls,on){
+    return '<button type="button" data-act="status" data-v="'+val+'" data-date="'+ds+'" class="'+(on?"on "+cls:"")+'">'+label+'</button>';
+  }
+
+  function renderDays(){
+    var box=$("days"); box.innerHTML="";
+    var dates=periodDates();
+    var p=pat();
+    dates.forEach(function(d){
+      var ds=fmtDate(d), dow=d.getDay();
+      var rec=peekRec(ds);
+      var status=rec?rec.status:"";
+      var pt=effPaid(rec);
+      var card=document.createElement("div"); card.className="day";
+
+      var j = rec ? judge(rec) : {late:false,early:false};
+      var flags = (j.late||j.early) ? '<span class="flags">'+(j.late?"遅刻 ":"")+(j.early?"早退":"")+'</span>' : "";
+
+      var hName = holidayName(d);
+      var isClosing = isSecondWednesday(d);
+      var html='';
+      html+='<div class="day-head"><span class="day-date">'+(d.getMonth()+1)+'月'+d.getDate()+'日</span>'
+          +'<span class="day-dow '+(dow===6?"dow-sat":dow===0?"dow-sun":"")+'">（'+DOW[dow]+'）</span>'
+          + (hName ? '<span class="day-holiday">'+escapeHtml(hName)+'</span>' : '')
+          + (isClosing ? '<span class="day-closing">定休日</span>' : '')
+          + flags + statusBadge(rec) +'</div>';
+
+      html+='<div class="seg" role="group" aria-label="状態">'
+          + segBtn(ds,"work","出勤","",status==="work")
+          + segBtn(ds,"paid","有給","paid-btn",status==="paid" || !!pt)
+          + segBtn(ds,"absent","欠勤","absent-btn",status==="absent")
+          + segBtn(ds,"off","公休","",status==="off")
+          +'</div>';
+
+      if(status==="paid" || pt || uiOpenPaid===ds){
+        html+='<div class="paid-detail">'
+          +'<p class="mini-label">有給の区分</p><div class="chips">'
+          + '<button type="button" data-act="paidnone" data-date="'+ds+'" class="'+(!pt?"on":"")+'">なし</button>'
+          + p.order.map(function(k){
+              return '<button type="button" data-act="paidtype" data-v="'+k+'" data-date="'+ds+'" class="'+(pt===k?"on paid-chip":"")+'">'+PAID_LABELS[k]+'</button>';
+            }).join("")
+          +'</div>'
+          + (pt && isFullDayKey(pt)
+              ? '<p class="hint">この日は有給でお休みです。</p>'
+              : pt ? '<p class="hint">有給 '+PAID_HOURS[pt]+'時間 を記録し、残りの時間は出勤として下で時刻を入力してください。</p>'
+              : '<p class="hint">区分を選んでください。全日休む区分を選ぶと、その日はお休みになります。</p>')
+          +'</div>';
+      }
+
+      if(status==="work"){
+        var r=rec;
+        html+='<div class="work-detail">'
+          +'<div class="time-row">'
+          +'<button type="button" class="time-pick" data-act="pick" data-field="start" data-date="'+ds+'"><small>出勤時刻</small><b>'+(r.start||"―")+'</b><span class="chev">選ぶ ›</span></button>'
+          +'<button type="button" class="time-pick" data-act="pick" data-field="end" data-date="'+ds+'"><small>退勤時刻</small><b>'+(r.end||"―")+'</b><span class="chev">選ぶ ›</span></button>'
+          +'</div>'
+          +'<p class="mini-label">休憩</p><div class="chips">'
+          + BREAKS.map(function(b){ return '<button type="button" data-act="brk" data-v="'+b.v+'" data-date="'+ds+'" class="'+(r.brk===b.v?"on":"")+'">'+b.t+'</button>'; }).join("")
+          +'</div>'
+          +'<p class="mini-label">残業時間（15分単位）</p>'
+          +'<div class="ot-row">'
+          +'<button type="button" class="ot-btn" data-act="otminus" data-date="'+ds+'" aria-label="残業を15分減らす">−</button>'
+          +'<div class="ot-val">'+fmtOT(r.ot||0)+'<small>15分ずつ増減できます</small></div>'
+          +'<button type="button" class="ot-btn" data-act="otplus" data-date="'+ds+'" aria-label="残業を15分増やす">＋</button>'
+          +'</div>'
+          +'<div class="chips" style="margin-top:8px">'
+          + [0,30,60,90,120].map(function(v){ return '<button type="button" data-act="otset" data-v="'+v+'" data-date="'+ds+'" class="'+((r.ot||0)===v?"on":"")+'">'+fmtOTshort(v||0)+(v?"":"0:00")+'</button>'; }).join("")
+          +'</div>'
+          +'</div>';
+      }
+      html+='<input type="text" class="day-note" data-date="'+ds+'" placeholder="備考（自由に文字入力できます）" value="'+escapeAttr(rec?rec.note||"":"")+'">';
+      card.innerHTML=html;
+      box.appendChild(card);
+    });
+
+    box.querySelectorAll("[data-act]").forEach(function(el){
+      el.addEventListener("click", function(){
+        var act=el.getAttribute("data-act"), ds=el.getAttribute("data-date");
+        var rec=dayRec(ds);
+        if(act==="status"){
+          var v=el.getAttribute("data-v");
+          if(v==="paid"){
+            uiOpenPaid = (uiOpenPaid===ds && !effPaid(rec)) ? null : ds;
+          } else if(v==="work"){
+            rec.def=false;
+            if(rec.status==="paid"){ rec.status="work"; rec.paidType=""; if(!rec.start) rec.start=pat().start; if(!rec.end) rec.end=pat().end; }
+            else if(rec.status==="work"){ if(!rec.paidType) rec.status=""; }
+            else { rec.status="work"; }
+          } else {
+            rec.def=false;
+            rec.status = (rec.status===v) ? "" : v;
+            rec.paidType=""; if(uiOpenPaid===ds) uiOpenPaid=null;
+          }
+        }
+        else if(act==="paidtype"){
+          rec.def=false;
+          var k=el.getAttribute("data-v");
+          if(isFullDayKey(k)){ rec.status="paid"; rec.paidType=k; }
+          else { rec.status="work"; rec.paidType=k; if(!rec.start) rec.start=pat().start; if(!rec.end) rec.end=pat().end; }
+        }
+        else if(act==="paidnone"){ rec.def=false; rec.paidType=""; if(rec.status==="paid") rec.status=""; uiOpenPaid=null; }
+        else if(act==="pick"){ openPicker(ds, el.getAttribute("data-field"), rec[el.getAttribute("data-field")]); return; }
+        else if(act==="brk"){ rec.def=false; rec.brk=+el.getAttribute("data-v"); }
+        else if(act==="otplus"){ rec.def=false; rec.ot=Math.min(720,(rec.ot||0)+15); }
+        else if(act==="otminus"){ rec.def=false; rec.ot=Math.max(0,(rec.ot||0)-15); }
+        else if(act==="otset"){ rec.def=false; rec.ot=+el.getAttribute("data-v"); }
+        save(); renderAll();
+      });
+    });
+    box.querySelectorAll(".day-note").forEach(function(inp){
+      inp.addEventListener("input", function(){
+        var rec=dayRec(inp.getAttribute("data-date")); rec.note=inp.value; save();
+      });
+    });
+  }
+
+  /* ---------- summary ---------- */
+  function calcSummary(){
+    var s={work:0,paidHours:0,paidCounts:{},absent:0,off:0,late:0,early:0,ot:0};
+    periodDates().forEach(function(d){
+      var rec=peekRec(fmtDate(d)); if(!rec||!rec.status) return;
+      var pt=effPaid(rec);
+      if(pt && (rec.status==="work"||rec.status==="paid")){
+        s.paidCounts[pt]=(s.paidCounts[pt]||0)+1;
+        s.paidHours+=PAID_HOURS[pt]||0;
+      }
+      if(rec.status==="work"){ s.work++; var j=judge(rec); if(j.late) s.late++; if(j.early) s.early++; s.ot+=rec.ot||0; }
+      else if(rec.status==="absent") s.absent++;
+      else if(rec.status==="off") s.off++;
+    });
+    return s;
+  }
+  function paidBreakText(s){
+    var parts=PAID_ORDER.filter(function(k){ return s.paidCounts[k]; })
+      .map(function(k){ return PAID_LABELS[k]+" "+s.paidCounts[k]+"回"; });
+    return parts.length ? parts.join("　／　") : "―";
+  }
+  function renderSummary(){
+    var s=calcSummary();
+    $("sumWork").textContent=s.work;
+    $("sumPaid").textContent=s.paidHours+"時間";
+    $("sumAbsent").textContent=s.absent;
+    $("sumLate").textContent=s.late; $("sumEarly").textContent=s.early; $("sumOff").textContent=s.off;
+    $("sumPaidBreak").textContent=paidBreakText(s);
+    $("sumOT").textContent=fmtOT(s.ot);
+    var p=pat();
+    $("lateHint").textContent="遅刻・早退は、定時 "+p.start+"〜"+p.end+" と比べて自動で数えます（出勤が定時より後＝遅刻、退勤が定時より前＝早退）。有給を取った時間帯は遅刻・早退に数えません。";
+  }
+
+  function renderPeriod(){
+    var dates=periodDates(); var a=dates[0], b=dates[dates.length-1];
+    $("periodLabel").innerHTML = a.getFullYear()+"年"+(a.getMonth()+1)+"月21日 ～ "+b.getFullYear()+"年"+(b.getMonth()+1)+"月20日分"
+      + "<small>21日始まり・翌月20日締め ／ 全"+dates.length+"日間</small>";
+  }
+
+  function renderAll(){ applyDefaults(); renderPeriod(); syncProfile(); renderDays(); renderSummary(); buildPrintSheet(); }
+
+  /* ---------- bulk ---------- */
+  $("btnFillWeekdays").addEventListener("click", function(){
+    /* 未入力の日だけを対象にする。デフォルト公休（土・日・祝日・第2水曜日（定休日）／パート型の月曜）は
+       明示的にスキップし、本人が入力済みの日も status が入っているためここでは変わらない。 */
+    periodDates().forEach(function(d){
+      var dow=d.getDay(); if(dow===0||dow===6) return;
+      if(isDefaultOff(d)) return;
+      var rec=dayRec(fmtDate(d));
+      if(!rec.status){ var p=pat(); rec.status="work"; rec.def=false; rec.start=p.start; rec.end=p.end; rec.brk=p.brk; }
+    });
+    save(); renderAll();
+  });
+  $("btnClearMonth").addEventListener("click", function(){
+    if(!confirmClear()) return;
+    monthData().days={}; save(); renderAll();
+  });
+  var confirmState=false;
+  function confirmClear(){
+    var btn=$("btnClearMonth");
+    if(!confirmState){ confirmState=true; btn.textContent="本当に消しますか？ もう一度タップで実行"; setTimeout(function(){ confirmState=false; btn.textContent="この月の入力をすべて消す"; },3000); return false; }
+    confirmState=false; btn.textContent="この月の入力をすべて消す"; return true;
+  }
+
+  /* ---------- print sheet ---------- */
+  function fmtBreak(min){
+    if(!min) return "";
+    if(min>=60) return Math.floor(min/60)+"時間"+(min%60?min%60+"分":"");
+    return min+"分";
+  }
+  function buildPrintSheet(){
+    var profile=prof();
+    var dates=periodDates(); var a=dates[0], b=dates[dates.length-1];
+    var s=calcSummary();
+    var rows=dates.map(function(d){
+      var rec=peekRec(fmtDate(d)); var dow=d.getDay();
+      var st="", st2="", en="", br="", ot="", note="";
+      if(rec){
+        note=escapeHtml(rec.note||"");
+        var pt=effPaid(rec);
+        if(rec.status==="work"){
+          st = pt ? "出勤<br>有給（"+PAID_LABELS[pt]+"）" : "出勤";
+          st2=rec.start||""; en=rec.end||""; br=fmtBreak(rec.brk); ot=fmtOTshort(rec.ot||0);
+        }
+        else if(rec.status==="paid") st="有給（"+PAID_LABELS[pt]+"）";
+        else if(rec.status==="absent") st="欠勤";
+        else if(rec.status==="off") st="公休";
+      }
+      return '<tr class="'+(dow===0?"sun":"")+'"><td>'+(d.getMonth()+1)+'/'+d.getDate()+'</td><td>'+DOW[dow]+'</td><td>'+st+'</td><td>'+st2+'</td><td>'+en+'</td><td>'+br+'</td><td>'+ot+'</td><td class="note">'+note+'</td></tr>';
+    }).join("");
+    var breakParts=PAID_ORDER.filter(function(k){ return s.paidCounts[k]; })
+      .map(function(k){ return PAID_LABELS[k]+" "+s.paidCounts[k]+"回"; });
+    var paidCell = s.paidHours+" 時間" + (breakParts.length ? '<br><span class="ps-break">（'+breakParts.join("・")+'）</span>' : "");
+    $("printSheet").innerHTML =
+      '<p class="ps-title">出 勤 簿</p>'
+      +'<p class="ps-period">'+a.getFullYear()+'年'+(a.getMonth()+1)+'月21日 ～ '+b.getFullYear()+'年'+(b.getMonth()+1)+'月20日分（21日始まり・20日締め）</p>'
+      +'<div class="ps-meta"><table><tr><td>事業所名：</td><td><b>'+escapeHtml(profile.office||"")+'</b></td></tr><tr><td>氏　　名：</td><td><b>'+escapeHtml(profile.name||"")+'</b></td></tr></table>'
+      +'<table class="ps-stamp"><tr><td style="padding:3px 10px">管理者確認印</td></tr><tr><td class="cell"></td></tr></table></div>'
+      +'<table class="ps-table"><thead><tr><th>日付</th><th>曜日</th><th>区分</th><th>出勤時刻</th><th>退勤時刻</th><th>休憩</th><th>残業</th><th>備考</th></tr></thead><tbody>'+rows+'</tbody></table>'
+      +'<div class="ps-sum"><table><tr><th>出勤日数</th><th>有給休暇</th><th>欠勤日数</th><th>公休日数</th><th>遅刻</th><th>早退</th><th>残業時間 合計</th></tr>'
+      +'<tr><td>'+s.work+' 日</td><td>'+paidCell+'</td><td>'+s.absent+' 日</td><td>'+s.off+' 日</td><td>'+s.late+' 回</td><td>'+s.early+' 回</td><td>'+fmtOT(s.ot)+'</td></tr></table></div>';
+  }
+
+  $("btnPrintView").addEventListener("click", function(){
+    buildPrintSheet();
+    var ps=$("printSheet");
+    ps.style.display="block"; ps.style.background="#fff"; ps.style.color="#000"; ps.style.padding="18px 14px"; ps.style.fontFamily='"Hiragino Mincho ProN","Yu Mincho",serif';
+    $("printViewBar").style.display="flex";
+    window.scrollTo(0,0);
+    document.querySelector(".wrap").style.display="none";
+  });
+  $("btnBackFromPrint").addEventListener("click", function(){
+    var ps=$("printSheet"); ps.removeAttribute("style");
+    $("printViewBar").style.display="none";
+    document.querySelector(".wrap").style.display="";
+  });
+  /* 印刷ボタン：印刷対象は @media print により集計表（印刷用レイアウト）だけになる */
+  function doPrint(){
+    buildPrintSheet();
+    try{ window.print(); }
+    catch(e){ setMailStatus("印刷画面を開けませんでした。「印刷用レイアウトを表示する」ボタンで集計表を表示してから、もう一度お試しください。"); }
+  }
+  $("btnPrintNow").addEventListener("click", doPrint);
+  $("btnPrintDirect").addEventListener("click", doPrint);
+
+  /* ---------- PDF作成・ダウンロード・メール送信 ---------- */
+  function periodEndDate(){ var dates=periodDates(); return dates[dates.length-1]; }
+  function mailSubject(){
+    var e=periodEndDate();
+    var nm=(prof().name||"").trim();
+    return "出勤簿 "+e.getFullYear()+"年"+(e.getMonth()+1)+"月分"+(nm ? " "+nm : "");
+  }
+  function setMailStatus(msg){ $("mailStatus").textContent = msg||""; }
+  function scrollToStatus(){ var el=$("mailStatus"); if(el && el.scrollIntoView){ try{ el.scrollIntoView({block:"center"}); }catch(e){} } }
+
+  /* ---------- PDF作成（外部ライブラリ不使用・このファイル内だけで完結） ----------
+     集計表をCanvas APIで描画し（日本語は端末のフォントで描ける）、その画像を
+     最小限の自前PDF生成コードでPDF化する。インターネット接続も外部読み込みも不要で、
+     HTMLファイルを直接開いた環境でも動作する。 */
+  function sheetRowsData(){
+    return periodDates().map(function(d){
+      var rec=peekRec(fmtDate(d)); var dow=d.getDay();
+      var lines=[], st2="", en="", br="", ot="", note="";
+      if(rec){
+        note=rec.note||"";
+        var pt=effPaid(rec);
+        if(rec.status==="work"){
+          lines = pt ? ["出勤","有給（"+PAID_LABELS[pt]+"）"] : ["出勤"];
+          st2=rec.start||""; en=rec.end||""; br=fmtBreak(rec.brk); ot=fmtOTshort(rec.ot||0);
+        }
+        else if(rec.status==="paid") lines=["有給（"+PAID_LABELS[pt]+"）"];
+        else if(rec.status==="absent") lines=["欠勤"];
+        else if(rec.status==="off") lines=["公休"];
+      }
+      return { label:(d.getMonth()+1)+"/"+d.getDate(), dow:DOW[dow], sun:dow===0, lines:lines, start:st2, end:en, brk:br, ot:ot, note:note };
+    });
+  }
+
+  function drawSheetCanvas(){
+    var profile=prof();
+    var dates=periodDates(); var a=dates[0], b=dates[dates.length-1];
+    var s=calcSummary();
+    var rows=sheetRowsData();
+    var S=2, W=1240, M=48, CW=W-M*2;
+    var topPad=44, titleH=66, periodH=44, metaH=120, headH=50, rowH=46, gap=20, sumHeadH=46, sumRowH=70, botPad=44;
+    var H=topPad+titleH+periodH+metaH+headH+rows.length*rowH+gap+sumHeadH+sumRowH+botPad;
+    var canvas=document.createElement("canvas");
+    canvas.width=W*S; canvas.height=H*S;
+    var ctx=canvas.getContext("2d");
+    if(!ctx) throw new Error("canvas-unavailable");
+    ctx.scale(S,S);
+    ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#000000"; ctx.strokeStyle="#000000";
+    var SERIF="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif";
+    ctx.textBaseline="middle";
+    var y=topPad;
+    ctx.font="700 40px "+SERIF; ctx.textAlign="center";
+    ctx.fillText("出 勤 簿", W/2, y+titleH/2); y+=titleH;
+    ctx.font="24px "+SERIF;
+    ctx.fillText(a.getFullYear()+"年"+(a.getMonth()+1)+"月21日 ～ "+b.getFullYear()+"年"+(b.getMonth()+1)+"月20日分（21日始まり・20日締め）", W/2, y+periodH/2); y+=periodH;
+    ctx.textAlign="left"; ctx.font="25px "+SERIF;
+    ctx.fillText("事業所名： "+(profile.office||""), M, y+30);
+    ctx.fillText("氏　　名： "+(profile.name||""), M, y+78);
+    var bw=190, bh=104, bx=W-M-bw, by=y+6;
+    ctx.lineWidth=2; ctx.strokeRect(bx,by,bw,bh);
+    ctx.beginPath(); ctx.moveTo(bx,by+34); ctx.lineTo(bx+bw,by+34); ctx.stroke();
+    ctx.font="20px "+SERIF; ctx.textAlign="center";
+    ctx.fillText("管理者確認印", bx+bw/2, by+17);
+    y+=metaH;
+
+    var cols=[96,64,250,120,120,96,84,314];
+    var heads=["日付","曜日","区分","出勤時刻","退勤時刻","休憩","残業","備考"];
+    function colX(idx){ var x=M; for(var i=0;i<idx;i++) x+=cols[i]; return x; }
+    function rowRect(yy,hh,widths){
+      ctx.lineWidth=1.5; ctx.strokeRect(M,yy,CW,hh);
+      var x=M;
+      for(var i=0;i<widths.length-1;i++){ x+=widths[i]; ctx.beginPath(); ctx.moveTo(x,yy); ctx.lineTo(x,yy+hh); ctx.stroke(); }
+    }
+    function cellC(idx,yy,hh,text,font,widths){
+      var x=M; for(var i=0;i<idx;i++) x+=widths[i];
+      ctx.font=font; ctx.textAlign="center"; ctx.fillStyle="#000000";
+      ctx.fillText(text, x+widths[idx]/2, yy+hh/2);
+    }
+    rowRect(y,headH,cols);
+    heads.forEach(function(hd,i){ cellC(i,y,headH,hd,"700 23px "+SERIF,cols); });
+    y+=headH;
+    rows.forEach(function(r){
+      if(r.sun){ ctx.fillStyle="#f3f3f3"; ctx.fillRect(M,y,CW,rowH); }
+      rowRect(y,rowH,cols);
+      ctx.fillStyle="#000000";
+      cellC(0,y,rowH,r.label,"23px "+SERIF,cols);
+      cellC(1,y,rowH,r.dow,"23px "+SERIF,cols);
+      if(r.lines.length===2){
+        ctx.font="20px "+SERIF; ctx.textAlign="center";
+        var cx=colX(2)+cols[2]/2;
+        ctx.fillText(r.lines[0], cx, y+rowH/2-12);
+        ctx.fillText(r.lines[1], cx, y+rowH/2+12);
+      } else if(r.lines.length===1){
+        cellC(2,y,rowH,r.lines[0],"23px "+SERIF,cols);
+      }
+      cellC(3,y,rowH,r.start,"23px "+SERIF,cols);
+      cellC(4,y,rowH,r.end,"23px "+SERIF,cols);
+      cellC(5,y,rowH,r.brk,"21px "+SERIF,cols);
+      cellC(6,y,rowH,r.ot,"23px "+SERIF,cols);
+      var note=r.note;
+      if(note){
+        ctx.font="21px "+SERIF; ctx.textAlign="left";
+        var maxW=cols[7]-20, nx=colX(7)+10;
+        while(note.length && ctx.measureText(note).width>maxW) note=note.slice(0,-1);
+        if(note!==r.note && note.length) note=note.slice(0,-1)+"…";
+        ctx.fillText(note, nx, y+rowH/2);
+      }
+      y+=rowH;
+    });
+    y+=gap;
+
+    var sc=[130,300,120,120,90,90,294];
+    var sheads=["出勤日数","有給休暇","欠勤日数","公休日数","遅刻","早退","残業時間 合計"];
+    rowRect(y,sumHeadH,sc);
+    sheads.forEach(function(hd,i){ cellC(i,y,sumHeadH,hd,"700 22px "+SERIF,sc); });
+    y+=sumHeadH;
+    rowRect(y,sumRowH,sc);
+    cellC(0,y,sumRowH,s.work+" 日","24px "+SERIF,sc);
+    var breakParts=PAID_ORDER.filter(function(k){ return s.paidCounts[k]; })
+      .map(function(k){ return PAID_LABELS[k]+" "+s.paidCounts[k]+"回"; });
+    ctx.textAlign="center"; ctx.fillStyle="#000000";
+    ctx.font="24px "+SERIF;
+    ctx.fillText(s.paidHours+" 時間", M+sc[0]+sc[1]/2, breakParts.length ? y+24 : y+sumRowH/2);
+    if(breakParts.length){
+      ctx.font="18px "+SERIF;
+      ctx.fillText("（"+breakParts.join("・")+"）", M+sc[0]+sc[1]/2, y+52);
+    }
+    cellC(2,y,sumRowH,s.absent+" 日","24px "+SERIF,sc);
+    cellC(3,y,sumRowH,s.off+" 日","24px "+SERIF,sc);
+    cellC(4,y,sumRowH,s.late+" 回","24px "+SERIF,sc);
+    cellC(5,y,sumRowH,s.early+" 回","24px "+SERIF,sc);
+    cellC(6,y,sumRowH,fmtOT(s.ot),"24px "+SERIF,sc);
+    return canvas;
+  }
+
+  /* Canvas画像（JPEG）をA4ページに割り付けたPDFを自前で組み立てる */
+  function jpegBytes(dataUrl){
+    var b64=dataUrl.split(",")[1];
+    var bin=atob(b64);
+    var arr=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    return arr;
+  }
+  function buildPdfFromCanvas(canvas){
+    var imgWmm=190, pageHmm=277, MM=2.83465;
+    var pagePx=Math.floor(canvas.width*(pageHmm/imgWmm));
+    var slices=[], rendered=0;
+    while(rendered<canvas.height){
+      var h=Math.min(pagePx, canvas.height-rendered);
+      var c=document.createElement("canvas"); c.width=canvas.width; c.height=h;
+      var cx=c.getContext("2d");
+      cx.fillStyle="#ffffff"; cx.fillRect(0,0,c.width,c.height);
+      cx.drawImage(canvas,0,rendered,canvas.width,h,0,0,canvas.width,h);
+      slices.push({ bytes:jpegBytes(c.toDataURL("image/jpeg",0.92)), w:canvas.width, h:h, dispHmm:h*imgWmm/canvas.width });
+      rendered+=h;
+    }
+    var chunks=[], offsets=[], len=0;
+    function pushStr(str){
+      var u=new Uint8Array(str.length);
+      for(var i=0;i<str.length;i++) u[i]=str.charCodeAt(i)&0xff;
+      chunks.push(u); len+=u.length;
+    }
+    function pushBytes(u){ chunks.push(u); len+=u.length; }
+    function objStart(n){ offsets[n]=len; pushStr(n+" 0 obj\n"); }
+    pushStr("%PDF-1.4\n");
+    var nPages=slices.length, total=3+nPages*3;
+    objStart(1); pushStr("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    var kids=[]; for(var i=0;i<nPages;i++) kids.push((3+i*3)+" 0 R");
+    objStart(2); pushStr("<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+nPages+" >>\nendobj\n");
+    var imgWpt=imgWmm*MM, xpt=(210-imgWmm)/2*MM, topPt=841.89-10*MM;
+    slices.forEach(function(sl,i){
+      var pno=3+i*3, cno=4+i*3, ino=5+i*3;
+      var hpt=sl.dispHmm*MM;
+      objStart(pno);
+      pushStr("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+ino+" 0 R >> >> /Contents "+cno+" 0 R >>\nendobj\n");
+      var content="q\n"+imgWpt.toFixed(2)+" 0 0 "+hpt.toFixed(2)+" "+xpt.toFixed(2)+" "+(topPt-hpt).toFixed(2)+" cm\n/Im0 Do\nQ\n";
+      objStart(cno);
+      pushStr("<< /Length "+content.length+" >>\nstream\n"+content+"endstream\nendobj\n");
+      objStart(ino);
+      pushStr("<< /Type /XObject /Subtype /Image /Width "+sl.w+" /Height "+sl.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+sl.bytes.length+" >>\nstream\n");
+      pushBytes(sl.bytes);
+      pushStr("\nendstream\nendobj\n");
+    });
+    var xrefPos=len;
+    pushStr("xref\n0 "+total+"\n0000000000 65535 f \n");
+    for(var n=1;n<total;n++){
+      var off=String(offsets[n]||0); while(off.length<10) off="0"+off;
+      pushStr(off+" 00000 n \n");
+    }
+    pushStr("trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF");
+    return new Blob(chunks,{type:"application/pdf"});
+  }
+  function createPdfBlob(){
+    return new Promise(function(resolve,reject){
+      try{ resolve(buildPdfFromCanvas(drawSheetCanvas())); }
+      catch(err){ reject(err); }
+    });
+  }
+  function pdfFailMessage(err){
+    return "PDFを作成できませんでした。理由："+(err && err.message ? err.message : "不明なエラー")+"。代わりに「印刷／PDFに保存」ボタンで印刷画面を開き、そこでPDFとして保存してください（集計表だけが対象になります）。";
+  }
+  function offerPrintFallback(){
+    var b=document.createElement("button");
+    b.type="button"; b.className="btn-sub"; b.textContent="印刷用レイアウトを開く（この画面でPDF保存・印刷ができます）";
+    b.addEventListener("click", function(){ $("btnPrintView").click(); });
+    $("mailLinkBox").appendChild(b);
+  }
+  function downloadBlob(blob,fname){
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a"); a.href=url; a.download=fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+  }
+  function showMailto(to,subject){
+    var body="出勤簿を送ります。ダウンロードしたPDFファイルを添付してください。";
+    var a=document.createElement("a");
+    a.className="btn-sub"; a.textContent="メールアプリを開く（宛先・件名入り）";
+    a.href="mailto:"+to+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+    $("mailLinkBox").appendChild(a);
+  }
+
+  $("btnPdf").addEventListener("click", function(){
+    var btn=this, orig=btn.textContent;
+    $("mailLinkBox").innerHTML="";
+    btn.disabled=true; btn.textContent="PDFを作成しています…";
+    setMailStatus("集計表（印刷用レイアウト）のPDFを作成しています…");
+    createPdfBlob().then(function(blob){
+      btn.disabled=false; btn.textContent=orig;
+      var fname=mailSubject().replace(/\s+/g,"_")+".pdf";
+      try{
+        downloadBlob(blob,fname);
+        setMailStatus("集計表のPDFを保存しました（"+fname+"）。ダウンロードフォルダをご確認ください。");
+      }catch(e){
+        setMailStatus("PDFは作成できましたが、この環境ではダウンロードを開始できませんでした。下のボタンから印刷用レイアウトを開き、その画面でPDF保存をお試しください。");
+        offerPrintFallback();
+      }
+      scrollToStatus();
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent=orig;
+      setMailStatus(pdfFailMessage(err));
+      offerPrintFallback();
+      scrollToStatus();
+    });
+  });
+
+  $("btnMail").addEventListener("click", function(){
+    var btn=this, orig=btn.textContent;
+    $("mailLinkBox").innerHTML="";
+    /* 宛先は保存値ではなく入力欄の現在の値をその場で読み直し、保存もし直す */
+    var to=($("inpMailTo").value||"").trim();
+    if(to !== (state.settings.mailTo||"")){ state.settings.mailTo=to; save(); }
+    if(!to){
+      setMailStatus("先に「メール送信の設定」で経理部長のメールアドレスを登録してください。");
+      $("inpMailTo").focus();
+      $("inpMailTo").scrollIntoView({block:"center"});
+      return;
+    }
+    btn.disabled=true; btn.textContent="PDFを作成しています…";
+    setMailStatus("集計表のPDFを作成しています…");
+    createPdfBlob().then(function(blob){
+      btn.disabled=false; btn.textContent=orig;
+      var subject=mailSubject();
+      var fname=subject.replace(/\s+/g,"_")+".pdf";
+      var file=null;
+      try{ file=new File([blob],fname,{type:"application/pdf"}); }catch(e){}
+      var canShareFiles=false;
+      try{ canShareFiles = !!(file && navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+      if(canShareFiles){
+        setMailStatus("共有画面が開きます。メールアプリを選ぶとPDFが添付されます（宛先："+to+"／件名："+subject+"）。");
+        var sharePromise;
+        try{ sharePromise=navigator.share({files:[file], title:subject, text:"件名："+subject+"\n宛先："+to}); }
+        catch(e){ sharePromise=Promise.reject(e); }
+        Promise.resolve(sharePromise).then(function(){
+          setMailStatus("共有しました。メールアプリで宛先（"+to+"）と件名を確認して送信してください。");
+        }).catch(function(err){
+          if(err && err.name==="AbortError"){ setMailStatus("共有をキャンセルしました。もう一度ボタンを押すとやり直せます。"); return; }
+          try{ downloadBlob(blob,fname); }catch(e){}
+          setMailStatus("共有画面を開けませんでした（"+(err && err.name ? err.name : "エラー")+"）。代わりにPDFを保存しました（"+fname+"）。下のボタンでメールアプリを開き、PDFを添付して送ってください。");
+          showMailto(to,subject);
+          scrollToStatus();
+        });
+      } else {
+        try{ downloadBlob(blob,fname); }catch(e){}
+        setMailStatus("この環境ではPDFの直接共有に対応していないため、PDFを保存しました（"+fname+"）。下のボタンでメールアプリを開き、保存したPDFを添付して送ってください。");
+        showMailto(to,subject);
+        scrollToStatus();
+      }
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent=orig;
+      setMailStatus(pdfFailMessage(err));
+      offerPrintFallback();
+      scrollToStatus();
+    });
+  });
+
+  /* ---------- summary collapse ---------- */
+  var SUM_LS = "chuqinbo_summary_open";
+  var sumOpen;
+  try{
+    var sv = localStorage.getItem(SUM_LS);
+    if(sv === "1") sumOpen = true;
+    else if(sv === "0") sumOpen = false;
+  }catch(e){}
+  if(sumOpen === undefined){
+    /* 初回は画面幅で決める：スマホ（狭い画面）は畳んだ状態、広い画面は開いた状態 */
+    sumOpen = !(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+  }
+  function applySummary(){
+    $("summaryBody").hidden = !sumOpen;
+    $("summaryBox").classList.toggle("open", sumOpen);
+    $("summaryToggle").setAttribute("aria-expanded", sumOpen ? "true" : "false");
+    $("summaryState").textContent = sumOpen ? "タップで閉じる" : "タップで開く";
+  }
+  $("summaryToggle").addEventListener("click", function(){
+    sumOpen = !sumOpen;
+    try{ localStorage.setItem(SUM_LS, sumOpen ? "1" : "0"); }catch(e){}
+    applySummary();
+  });
+  applySummary();
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
